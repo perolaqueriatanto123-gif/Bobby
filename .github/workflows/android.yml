@@ -39,6 +39,14 @@ jobs:
       - name: Run unit tests, Android lint, and assemble debug APK
         run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
 
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: bobby-debug-${{ github.sha }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Run database instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -50,14 +58,6 @@ jobs:
       - name: Assemble unsigned release candidate
         if: startsWith(github.ref, 'refs/tags/v')
         run: gradle --no-daemon assembleRelease
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: bobby-debug-${{ github.sha }}
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
 
       - name: Upload unsigned release candidate
         if: startsWith(github.ref, 'refs/tags/v')
