@@ -139,103 +139,103 @@ fun BobbyApp(viewModel: StudioViewModel) {
         } else if (!granted) {
             message = "Se necesita permiso de cámara para añadir esta fuente. Puedes concederlo desde Ajustes."
         }
-        val audioPermission = rememberLauncherForActivityResult(
-            ActivityResultContracts.RequestPermission(),
-        ) { granted ->
-            if (granted) {
-                try {
-                    continueCapture?.invoke()
-                } catch (error: Exception) {
-                    message = error.message ?: "No se pudo solicitar la captura de Android."
-                }
-            } else message = "Se necesita permiso de micrófono para transmitir audio a Twitch."
-        }
-        val streamCameraPermission = rememberLauncherForActivityResult(
-            ActivityResultContracts.RequestPermission(),
-        ) { granted ->
-            if (granted) {
-                try {
-                    continueCapture?.invoke()
-                } catch (error: Exception) {
-                    message = error.message ?: "No se pudo solicitar la captura de Android."
-                }
-            } else message = "Concede permiso de cámara para incluirla en la transmisión."
-        }
-        val captureConsent = rememberLauncherForActivityResult(
-            ActivityResultContracts.StartActivityForResult(),
-        ) { result ->
-            val scene = selectedScene
-            val data = result.data
-            if (result.resultCode == Activity.RESULT_OK && data != null && scene != null) {
-                val hasCamera = scene.layers.any {
-                    it.visible && it.kind in setOf(
-                        RoomSceneRepository.CAMERA_FRONT,
-                        RoomSceneRepository.CAMERA_BACK,
-                    )
-                }
-                try {
-                    StreamingService.startCapture(
-                        context = context,
-                        resultCode = result.resultCode,
-                        data = data,
-                        sceneJson = scene.toCompositionJson(),
-                        hasCamera = hasCamera,
-                    )
-                } catch (error: Exception) {
-                    val reason = error.message ?: "Android no permitió iniciar el servicio de transmisión."
-                    StreamingService.reportStartError(reason)
-                    message = reason
-                }
-            } else if (result.resultCode != Activity.RESULT_OK) {
-                message = "Android no concedió el permiso de captura. No se inició la transmisión."
+    }
+    val audioPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            try {
+                continueCapture?.invoke()
+            } catch (error: Exception) {
+                message = error.message ?: "No se pudo solicitar la captura de Android."
             }
+        } else message = "Se necesita permiso de micrófono para transmitir audio a Twitch."
+    }
+    val streamCameraPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            try {
+                continueCapture?.invoke()
+            } catch (error: Exception) {
+                message = error.message ?: "No se pudo solicitar la captura de Android."
+            }
+        } else message = "Concede permiso de cámara para incluirla en la transmisión."
+    }
+    val captureConsent = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val scene = selectedScene
+        val data = result.data
+        if (result.resultCode == Activity.RESULT_OK && data != null && scene != null) {
+            val hasCamera = scene.layers.any {
+                it.visible && it.kind in setOf(
+                    RoomSceneRepository.CAMERA_FRONT,
+                    RoomSceneRepository.CAMERA_BACK,
+                )
+            }
+            try {
+                StreamingService.startCapture(
+                    context = context,
+                    resultCode = result.resultCode,
+                    data = data,
+                    sceneJson = scene.toCompositionJson(),
+                    hasCamera = hasCamera,
+                )
+            } catch (error: Exception) {
+                val reason = error.message ?: "Android no permitió iniciar el servicio de transmisión."
+                StreamingService.reportStartError(reason)
+                message = reason
+            }
+        } else if (result.resultCode != Activity.RESULT_OK) {
+            message = "Android no concedió el permiso de captura. No se inició la transmisión."
         }
+    }
 
-        fun requestStreaming() {
-            val scene = selectedScene
-            if (scene == null) {
-                message = "Crea una escena antes de iniciar la transmisión."
-                return
+    fun requestStreaming() {
+        val scene = selectedScene
+        if (scene == null) {
+            message = "Crea una escena antes de iniciar la transmisión."
+            return
+        }
+        if (!twitchState.hasStreamKey) {
+            destination = Destination.SETTINGS
+            message = "Guarda tu clave de transmisión de Twitch en Ajustes."
+            return
+        }
+        continueCapture = {
+            val hasCamera = scene.layers.any {
+                it.visible && it.kind in setOf(
+                    RoomSceneRepository.CAMERA_FRONT,
+                    RoomSceneRepository.CAMERA_BACK,
+                )
             }
-            if (!twitchState.hasStreamKey) {
-                destination = Destination.SETTINGS
-                message = "Guarda tu clave de transmisión de Twitch en Ajustes."
-                return
-            }
-            continueCapture = {
-                val hasCamera = scene.layers.any {
-                    it.visible && it.kind in setOf(
-                        RoomSceneRepository.CAMERA_FRONT,
-                        RoomSceneRepository.CAMERA_BACK,
-                    )
-                }
-                if (hasCamera &&
-                    context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
-                ) {
-                    streamCameraPermission.launch(Manifest.permission.CAMERA)
-                } else {
-                    val manager = context.getSystemService(MediaProjectionManager::class.java)
-                    captureConsent.launch(manager.createScreenCaptureIntent())
-                }
-            }
-            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                audioPermission.launch(Manifest.permission.RECORD_AUDIO)
+            if (hasCamera &&
+                context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+            ) {
+                streamCameraPermission.launch(Manifest.permission.CAMERA)
             } else {
-                try {
-                    continueCapture?.invoke()
-                } catch (error: Exception) {
-                    message = error.message ?: "No se pudo solicitar la captura de Android."
-                }
+                val manager = context.getSystemService(MediaProjectionManager::class.java)
+                captureConsent.launch(manager.createScreenCaptureIntent())
             }
         }
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            audioPermission.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            try {
+                continueCapture?.invoke()
+            } catch (error: Exception) {
+                message = error.message ?: "No se pudo solicitar la captura de Android."
+            }
+        }
+    }
 
-        LaunchedEffect(chatMessages) {
-            StreamingService.updateChat(chatMessages.map { it.displayName to it.text })
-        }
-        LaunchedEffect(streamState.status, streamState.error) {
-            if (streamState.status == StreamStatus.ERROR && streamState.error.isNotBlank()) {
-                message = streamState.error
-            }
+    LaunchedEffect(chatMessages) {
+        StreamingService.updateChat(chatMessages.map { it.displayName to it.text })
+    }
+    LaunchedEffect(streamState.status, streamState.error) {
+        if (streamState.status == StreamStatus.ERROR && streamState.error.isNotBlank()) {
+            message = streamState.error
         }
     }
 
