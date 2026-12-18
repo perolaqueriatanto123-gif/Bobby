@@ -135,7 +135,14 @@ fun BobbyApp(viewModel: StudioViewModel) {
     ) { granted ->
         val scene = selectedScene
         if (granted && scene != null) {
-            viewModel.addCamera(scene, pendingCameraFacing) { message = it }
+            val alreadyHasCamera = scene.layers.any {
+                it.kind in setOf(RoomSceneRepository.CAMERA_FRONT, RoomSceneRepository.CAMERA_BACK)
+            }
+            if (alreadyHasCamera) {
+                message = "Esta escena ya tiene una fuente de cámara. Cambia la cámara desde su capa."
+            } else {
+                viewModel.addCamera(scene, pendingCameraFacing) { message = it }
+            }
         } else if (!granted) {
             message = "Se necesita permiso de cámara para añadir esta fuente. Puedes concederlo desde Ajustes."
         }
@@ -240,9 +247,19 @@ fun BobbyApp(viewModel: StudioViewModel) {
     }
 
     fun requestCamera(facing: String) {
+        val scene = selectedScene
+        if (scene?.layers?.any {
+                it.kind == RoomSceneRepository.CAMERA_FRONT ||
+                    it.kind == RoomSceneRepository.CAMERA_BACK
+            } == true
+        ) {
+            message = "Esta escena ya tiene una fuente de cámara. Cambia la cámara desde su capa."
+            dialog = null
+            return
+        }
         pendingCameraFacing = facing
         if (context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            selectedScene?.let { viewModel.addCamera(it, facing) { message = it } }
+            scene?.let { viewModel.addCamera(it, facing) { message = it } }
         } else {
             cameraPermission.launch(Manifest.permission.CAMERA)
         }
