@@ -9,7 +9,10 @@ import com.bobby.studio.ui.StudioViewModel
 
 class MainActivity : ComponentActivity() {
     private val studioViewModel: StudioViewModel by viewModels {
-        StudioViewModel.Factory((application as BobbyApplication).sceneRepository)
+        StudioViewModel.Factory(
+            (application as BobbyApplication).sceneRepository,
+            (application as BobbyApplication).twitchService,
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

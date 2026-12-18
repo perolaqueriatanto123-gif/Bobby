@@ -40,19 +40,19 @@ Fuentes oficiales que deben contrastarse antes de integrar cada API:
 
 ### Twitch: cuenta, API y chat
 
-- Helix usa OAuth y requiere validar tokens; los permisos se conceden mediante scopes y deben limitarse a lo necesario. No se deben incorporar secretos de cliente privados en un APK. El flujo OAuth de cliente nativo y el almacenamiento/renovación segura de tokens deben confirmarse contra la guía vigente antes de escribir la integración.
-- El chat admite más de una vía: EventSub sobre WebSocket y la interfaz de chat/IRC de Twitch. Para BOBBY se debe preferir EventSub cuando cubra los eventos necesarios y conservar IRC solo si una función requerida no tiene sustituto adecuado. Ambas requieren reconexión y gestión de expiración/autorización.
+- El código implementa OAuth Device Code con Client ID público, validación/renovación de token, y scopes `chat:read` y `chat:edit`; el usuario no introduce contraseña ni Client Secret. Falta validar el flujo con una aplicación y cuenta reales.
+- El chat usa IRC de Twitch sobre WebSocket seguro, PING/PONG y reintento de conexión. EventSub no está implementado; tampoco están implementadas funciones de moderación, fijado ni seguidores.
 - Enviar mensajes mediante Helix `Send Chat Message` es distinto de leer el chat: requiere autenticación del usuario/bot y scopes compatibles. Los scopes exactos dependen del método y del rol de la cuenta y se deben verificar al integrar cada endpoint.
 - El estado público de una transmisión puede consultarse con Helix; leer datos privados, administrar moderación, fijar mensajes o acceder a seguidores depende de endpoint, rol y scopes. No se asumirá que una acción de moderación está disponible para cualquier streamer.
-- La ingestión de vídeo es independiente de Helix: RTMP transporta la transmisión a un ingest de Twitch y requiere credenciales de transmisión. Las claves de transmisión son secretos; no se deben escribir en logs ni en el repositorio. La disponibilidad de RTMPS y los parámetros de ingest deben verificarse antes de habilitarlos.
+- La ingestión audiovisual es independiente de Helix. El servicio usa RTMPS y guarda la clave mediante AES-GCM con Android Keystore; la URL no se registra. La conexión aún requiere probarse con Twitch.
 
 ### Motor audiovisual y bibliotecas
 
-- Una salida nativa plausible es capturar superficies, componerlas en un contexto EGL/OpenGL ES y alimentar `MediaCodec` para H.264 y AAC, con un transporte RTMP/FLV. Deben medirse sincronización, timestamps, cambios de orientación, pérdida de superficie, presión de memoria y calor en hardware real.
+- Se añadió RootEncoder 2.8.2 (Apache-2.0, distribución JitPack) para la composición GL y codificación H.264/AAC; usa `ScreenSource`, `MixAudioSource`, filtros de imagen/texto/superficie y un `GenericStream`. Deben medirse sincronización, orientación, pérdida de superficie, presión de memoria y temperatura en hardware real.
 - `MediaCodec` permite priorizar codificadores de hardware, pero la disponibilidad, perfiles y límites de resolución varían por dispositivo. La selección de bitrate/FPS necesita degradación controlada y no puede bloquear el hilo de UI.
 - Un compositor único comparte el render loop y los recursos entre capas; no se crearán procesos o codificadores por objeto. Las imágenes deben decodificarse a tamaños de salida razonables y liberarse al cambiar de escena.
-- CameraX encaja con la captura de cámara convencional; Room para escenas/capas estructuradas; DataStore para preferencias; Retrofit/OkHttp para Helix y WebSocket para EventSub. Ninguna biblioteca RTMP se incorporó aún: hace falta revisar actividad, compatibilidad Android, licencia, mantenimiento, soporte de MediaProjection y comportamiento ante reconexiones antes de elegir una.
-- Room se usará primero para persistir escenas y capas. El primer incremento no incluye captura ni emisión; no se añadirá permiso de cámara, micrófono, overlay ni proyección hasta que la funcionalidad correspondiente exista.
+- Camera2 proporciona la entrada de cámara dentro del editor y del compositor. Room persiste escenas/capas; OkHttp implementa OAuth, Helix y WebSocket. El contenido interno de otras apps solo se captura si Android y la app origen permiten playback capture.
+- El código no implementa una ventana flotante: SYSTEM_ALERT_WINDOW queda fuera de alcance hasta que una prueba pueda demostrar privacidad frente a MediaProjection.
 
 ## Arquitectura incremental
 
@@ -61,10 +61,8 @@ La aplicación se organiza en módulos de una sola app Android, con límites int
 - `data`: Room, DAO y repositorio de escenas.
 - `domain`: operaciones y modelos de escenas/capas.
 - `ui`: Compose, navegación ligera y editor de escenas.
-- Futuro `capture`: ciclo de vida de MediaProjection y servicio en primer plano.
-- Futuro `composition`: EGL/GL y superficies de entrada.
-- Futuro `twitch`: OAuth, Helix, EventSub/chat.
-- Futuro `streaming`: codificación y transporte RTMP, aislados de la UI.
+- `streaming`: servicio en primer plano, MediaProjection, filtros GL, captura/codificación y conexión RTMPS.
+- `twitch`: Device Code OAuth, Helix, IRC sobre WebSocket, chat y clave cifrada.
 
 El primer incremento implementa navegación, persistencia local, creación/selección de escenas y capas de texto. Imágenes se pueden adjuntar como URI local mediante el selector del sistema. Las fuentes que requieren hardware o APIs externas se mostrarán como no disponibles hasta que exista una implementación real; no habrá controles que aparenten iniciar una transmisión.
 
@@ -73,10 +71,9 @@ El primer incremento implementa navegación, persistencia local, creación/selec
 1. Verificar los requisitos vigentes de MediaProjection y servicios en primer plano en API 29, 33, 34, 35 y la versión estable actual.
 2. Probar captura de pantalla completa y de aplicación, con notificación, ventanas del sistema y controles privados en dispositivos físicos. No declarar el overlay privado sin esa prueba.
 3. Medir composición/codificación continua, cambios de escena y recuperación tras pérdida de red en varios niveles de hardware.
-4. Confirmar scopes, OAuth nativo, límites y reconexión de EventSub/Helix en documentación oficial accesible.
-5. Revisar licencia, mantenimiento y compatibilidad de una implementación RTMP antes de elegir dependencia.
-6. Ejecutar compilación y pruebas en CI; este entorno no contiene Gradle, Android SDK ni dispositivo conectado.
+4. Confirmar scopes, OAuth nativo, límites y chat contra la documentación oficial y una cuenta de prueba.
+5. Compilar y ejecutar lint/pruebas en CI; el entorno local no contiene Gradle ni Android SDK.
 
 ## Estado de entrega
 
-Este informe es una evaluación inicial, no una certificación ni el informe de pruebas final. En el repositorio de partida no existían código, workflows, APK, credenciales ni integración Twitch. El trabajo siguiente establece una base instalable y persistente; la emisión real y las integraciones externas quedan explícitamente pendientes de implementación y validación.
+Este informe no es una certificación ni un informe de pruebas final. El código de captura, Twitch y streaming se ha añadido, pero esta revisión aún no ha compilado ni probado el APK. No se afirma que la emisión real, la privacidad de la captura o la estabilidad prolongada estén verificadas.

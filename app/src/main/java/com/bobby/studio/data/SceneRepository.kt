@@ -67,6 +67,37 @@ class RoomSceneRepository(private val dao: SceneDao) {
         )
     }
 
+    suspend fun addCameraLayer(sceneId: Long, lensFacing: String): Long {
+        require(lensFacing == CAMERA_FRONT || lensFacing == CAMERA_BACK) {
+            "La cámara seleccionada no es válida."
+        }
+        val layers = dao.getLayers(sceneId)
+        return dao.insertLayer(
+            LayerEntity(
+                sceneId = sceneId,
+                kind = lensFacing,
+                label = if (lensFacing == CAMERA_FRONT) "Cámara frontal" else "Cámara trasera",
+                zOrder = layers.size,
+                width = 0.32f,
+                height = 0.32f,
+            ),
+        )
+    }
+
+    suspend fun addChatLayer(sceneId: Long): Long {
+        val layers = dao.getLayers(sceneId)
+        return dao.insertLayer(
+            LayerEntity(
+                sceneId = sceneId,
+                kind = CHAT_OVERLAY,
+                label = "Chat de Twitch",
+                zOrder = layers.size,
+                width = 0.48f,
+                height = 0.44f,
+            ),
+        )
+    }
+
     suspend fun updateLayer(layer: LayerEntity) = dao.updateLayer(layer)
 
     suspend fun deleteLayer(layer: LayerEntity) = dao.deleteLayer(layer)
@@ -88,5 +119,11 @@ class RoomSceneRepository(private val dao: SceneDao) {
         val current = dao.getLayers(sceneId).sortedBy(LayerEntity::zOrder)
         val reordered = SceneOrdering.move(current, layerId, delta)
         reordered.forEach { dao.updateLayer(it) }
+    }
+
+    companion object {
+        const val CAMERA_FRONT = "camera_front"
+        const val CAMERA_BACK = "camera_back"
+        const val CHAT_OVERLAY = "chat_overlay"
     }
 }

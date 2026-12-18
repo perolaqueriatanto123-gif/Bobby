@@ -8,16 +8,24 @@ import com.bobby.studio.data.LayerEntity
 import com.bobby.studio.data.RoomSceneRepository
 import com.bobby.studio.data.SceneDocument
 import com.bobby.studio.data.SceneEntity
+import com.bobby.studio.twitch.TwitchService
+import com.bobby.studio.streaming.StreamingService
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class StudioViewModel(private val repository: RoomSceneRepository) : ViewModel() {
+class StudioViewModel(
+    private val repository: RoomSceneRepository,
+    private val twitchService: TwitchService,
+) : ViewModel() {
     val scenes = repository.scenes.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList(),
     )
+    val twitchState = twitchService.state
+    val chatMessages = twitchService.messages
+    val streamState = StreamingService.state
 
     init {
         viewModelScope.launch { repository.ensureStarterScene() }
@@ -38,6 +46,22 @@ class StudioViewModel(private val repository: RoomSceneRepository) : ViewModel()
 
     fun addImage(scene: SceneDocument, uri: String, label: String, onError: (String) -> Unit) =
         launchSafely(onError) { repository.addImageLayer(scene.scene.id, uri, label) }
+
+    fun addCamera(scene: SceneDocument, lensFacing: String, onError: (String) -> Unit) =
+        launchSafely(onError) { repository.addCameraLayer(scene.scene.id, lensFacing) }
+
+    fun addChatLayer(scene: SceneDocument, onError: (String) -> Unit) =
+        launchSafely(onError) { repository.addChatLayer(scene.scene.id) }
+
+    fun saveTwitchClientId(clientId: String) = twitchService.saveClientId(clientId)
+
+    fun saveTwitchStreamKey(streamKey: String) = twitchService.saveStreamKey(streamKey)
+
+    fun connectTwitch() = twitchService.startDeviceLogin()
+
+    fun disconnectTwitch() = twitchService.disconnect()
+
+    fun sendChatMessage(text: String) = twitchService.sendChatMessage(text)
 
     fun updateLayer(layer: LayerEntity, onError: (String) -> Unit = {}) =
         launchSafely(onError) { repository.updateLayer(layer) }
@@ -63,11 +87,14 @@ class StudioViewModel(private val repository: RoomSceneRepository) : ViewModel()
         }
     }
 
-    class Factory(private val repository: RoomSceneRepository) : ViewModelProvider.Factory {
+    class Factory(
+        private val repository: RoomSceneRepository,
+        private val twitchService: TwitchService,
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             require(modelClass.isAssignableFrom(StudioViewModel::class.java))
-            return StudioViewModel(repository) as T
+            return StudioViewModel(repository, twitchService) as T
         }
     }
 }

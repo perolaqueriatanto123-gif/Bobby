@@ -1,16 +1,20 @@
 # Integración con Twitch: estado y requisitos
 
-La integración no está implementada en esta entrega: no se solicita autenticación, no hay conexión a Helix/EventSub/IRC y no se lee ni transmite una clave de emisión. La pantalla Ajustes lo indica explícitamente.
+El código implementa Twitch Device Code OAuth, validación de tokens, lectura/envío de chat mediante IRC WebSocket, consulta del estado del canal con Helix, y RTMPS para emitir con una clave guardada cifrada en Android Keystore. Esta ruta no se ha compilado ni validado en un teléfono o cuenta real en esta entrega.
 
-## Diseño previsto
+## Configuración
 
 - Registrar una aplicación en el [portal de desarrolladores de Twitch](https://dev.twitch.tv/console/apps).
-- Implementar un flujo OAuth público apropiado para Android, validar y renovar tokens; no incluir un `client_secret` en el APK ni pedir la contraseña del usuario.
-- Pedir scopes solo al activar la capacidad correspondiente. Evaluar Helix para datos del canal y estado del directo; EventSub sobre WebSocket para eventos/chat y `Send Chat Message` para responder.
-- Determinar mediante documentación oficial los scopes y roles exactos requeridos para leer chat, escribir, moderar y consultar datos de seguidores antes de exponer esas acciones.
-- Mantener OAuth/chat separados del transporte audiovisual. La emisión RTMP requiere credenciales de transmisión protegidas; nunca registrarlas, subirlas al repositorio ni presentarlas como una API Helix.
-- Implementar estados visibles de autenticación, expiración, reconexión y error. El chat privado no se agregará al lienzo salvo que el usuario cree explícitamente una capa de chat.
+- En Ajustes de BOBBY, guardar el Client ID público, iniciar la autorización y completar el código de Twitch en el navegador. El flujo no requiere dominio, URI de retorno ni Client Secret.
+- Guardar aparte la clave de emisión desde el panel de Twitch. BOBBY no solicita contraseña ni registra la clave.
+- Para transmitir, guardar una escena, conceder permiso de micrófono/cámara si la escena lo requiere, y aceptar la captura que solicita Android. Comprueba el contenido visible en el diálogo del sistema antes de permitirla.
+- Enviar mensajes y leer el chat requiere scopes `chat:read` y `chat:edit`; Helix usa el token validado y Client ID. No se incluyen scopes de moderación ni seguidores.
+- Las capas chat son una opción explícita del editor. El chat privado de BOBBY no se añade automáticamente a la escena.
 
-## Antes de habilitar una función
+## Limitaciones y pruebas pendientes
 
-La red de este entorno no permitió consultar la documentación oficial. Por tanto, los scopes, la variante OAuth para cliente nativo, límites y parámetros RTMP no están fijados aquí. Hay que verificarlos en la documentación vigente enlazada en [`technical-investigation.md`](technical-investigation.md) y probar contra una cuenta/canal de prueba. No se debe declarar compatibilidad con Twitch hasta completar esas comprobaciones.
+- No afirmar compatibilidad hasta completar build de CI y una prueba real de autorización/chat/RTMPS con un canal de prueba.
+- El servicio solo transmite la escena activa al iniciarse. Los cambios de escena y la reconexión automática RTMP no están integrados.
+- Captura de audio interno depende de Android 10+ y de que la app origen permita playback capture; en versiones anteriores se captura solo micrófono.
+- La clave no se puede recuperar si Android Keystore se invalida; vuelve a guardarla desde Twitch Creator Dashboard.
+- Las limitaciones de capturar otras apps, ventanas superpuestas y contenido protegido dependen del sistema y la aplicación origen. No se promete que una ventana privada quede excluida de MediaProjection.

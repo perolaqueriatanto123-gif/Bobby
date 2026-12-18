@@ -4,7 +4,7 @@ BOBBY is a native Android streaming-studio project focused exclusively on Twitch
 
 ## Current delivery
 
-The repository now contains the Android app foundation: a dark Compose interface, local Room-backed scenes and layers, text/image layer creation, image picking, and basic layer ordering/visibility/locking/duplication/deletion. It does **not** yet connect Twitch, capture the screen or camera, or transmit video. Those features need the platform/API work and physical-device validation described in [`docs/technical-investigation.md`](docs/technical-investigation.md).
+The app now includes a native Compose scene editor backed by Room, text and image layers, in-editor camera preview, Twitch Device Code OAuth/chat, encrypted storage for the Twitch stream key, and a MediaProjection foreground service that sends a scene containing text/images/chat and one camera source to Twitch over RTMPS. The stream engine and UI integration are implemented in source but still require a successful CI build and physical-device/Twitch testing before they can be considered verified.
 
 ## Build
 
@@ -14,11 +14,11 @@ The repository now contains the Android app foundation: a dark Compose interface
 - CI installs Gradle and the Android SDK, runs unit tests and builds a debug APK.
 - This initial environment did not contain Gradle or an Android SDK, so no local APK is claimed.
 
-No Twitch credentials are needed for this increment. Do not commit Twitch client secrets, OAuth tokens, or stream keys. A Twitch developer application and a verified native OAuth flow will be needed before Twitch integration is implemented.
+To connect Twitch, register a public native app and enter its Client ID in Ajustes. Enter the stream key from Twitch Creator Dashboard separately; it is encrypted with Android Keystore and is never part of the repository or APK. Never share either credential. See [`docs/twitch-integration.md`](docs/twitch-integration.md).
 
 ## Permissions
 
-The current app declares no camera, microphone, overlay, notification, or screen-capture permissions because it does not use those capabilities. See [`docs/permissions.md`](docs/permissions.md) before adding them.
+Camera and microphone permissions are requested when their respective sources are used. Screen-capture consent is requested by Android for each broadcast. BOBBY does not claim that MediaProjection hides its own UI or other overlays; see [`docs/permissions.md`](docs/permissions.md).
 
 ## Documentation
 
@@ -34,4 +34,4 @@ Pushes and pull requests run unit tests and generate a downloadable debug APK. T
 
 ## Project status
 
-The implementation and validation boundary is recorded in [`docs/technical-investigation.md`](docs/technical-investigation.md) and [`docs/testing.md`](docs/testing.md). CI is configured, but no real phone, Twitch account, or live broadcast was available for this delivery.
+The implementation and validation boundary is recorded in [`docs/technical-investigation.md`](docs/technical-investigation.md) and [`docs/testing.md`](docs/testing.md). No physical device or Twitch account was available here, so no successful broadcast or privacy test is claimed.
